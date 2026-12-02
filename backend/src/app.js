@@ -40,7 +40,11 @@ export function createApp() {
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true);
-        if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        if (
+          allowedOrigins.includes('*') ||
+          allowedOrigins.includes(origin) ||
+          /^https:\/\/mseready(-[a-z0-9-]+)?\.vercel\.app$/.test(origin)
+        ) {
           return callback(null, true);
         }
         return callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -56,6 +60,17 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use('/api', apiRateLimiter);
+
+  // Surface clear 503 JSON WITH CORS headers already applied if serverless DB isn't configured
+  app.use((req, res, next) => {
+    if (req.dbUnavailableError) {
+      return res.status(503).json({
+        success: false,
+        error: req.dbUnavailableError,
+      });
+    }
+    return next();
+  });
 
   app.get('/', (_req, res) => {
     res.json({
