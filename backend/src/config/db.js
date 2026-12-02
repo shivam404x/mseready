@@ -8,6 +8,10 @@ export async function connectDatabase() {
     return mongoose.connection;
   }
 
+  if (globalThis.__mseMongoPromise) {
+    return globalThis.__mseMongoPromise;
+  }
+
   let uri = env.mongodbUri;
 
   // mongodb-memory-server is strictly restricted to automated tests
@@ -24,15 +28,22 @@ export async function connectDatabase() {
 
   mongoose.set('strictQuery', true);
 
-  await mongoose.connect(uri, {
-    autoIndex: true,
-    serverSelectionTimeoutMS: 10000,
-  });
+  globalThis.__mseMongoPromise = mongoose
+    .connect(uri, {
+      autoIndex: true,
+      serverSelectionTimeoutMS: process.env.VERCEL === '1' ? 5000 : 10000,
+    })
+    .then(() => mongoose.connection)
+    .catch((err) => {
+      globalThis.__mseMongoPromise = null;
+      throw err;
+    });
 
-  return mongoose.connection;
+  return globalThis.__mseMongoPromise;
 }
 
 export async function disconnectDatabase() {
+  globalThis.__mseMongoPromise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }

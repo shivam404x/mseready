@@ -46,11 +46,11 @@ export const env = {
   signedUrlTtlSeconds: Number(process.env.SIGNED_URL_TTL_SECONDS || 120),
 
   storageDriver: (process.env.STORAGE_DRIVER || 'local').toLowerCase(),
-  localStoragePath: path.resolve(
-    __dirname,
-    '../..',
-    process.env.LOCAL_STORAGE_PATH || './storage_private'
-  ),
+  localStoragePath: process.env.LOCAL_STORAGE_PATH
+    ? path.resolve(__dirname, '../..', process.env.LOCAL_STORAGE_PATH)
+    : process.env.VERCEL === '1'
+    ? '/tmp/mseready_storage_private'
+    : path.resolve(__dirname, '../..', './storage_private'),
   maxUploadSizeBytes: Number(process.env.MAX_UPLOAD_SIZE_MB || 10) * 1024 * 1024,
 
   s3: {
