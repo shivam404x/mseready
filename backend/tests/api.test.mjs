@@ -452,3 +452,18 @@ test('8. Dashboard Real DB Aggregation, Reminders & Admin Console RBAC', async (
     assert.equal(u.refreshTokens, undefined);
   }
 });
+
+test('9. One-click Demo Login auto-seeds & signs in for all 3 profiles', async () => {
+  for (const role of ['business_owner', 'accountant', 'admin']) {
+    const res = await request(app).post('/api/auth/demo-login').send({ role });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.user.role, role);
+    assert.ok(res.body.data.accessToken);
+    assert.ok(res.body.data.refreshToken);
+  }
+
+  const invalidRole = await request(app)
+    .post('/api/auth/demo-login')
+    .send({ role: 'superuser' });
+  assert.equal(invalidRole.status, 400);
+});

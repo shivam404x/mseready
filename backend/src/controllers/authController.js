@@ -7,6 +7,7 @@ import { getOrCreateSubscription } from '../services/planService.js';
 import { recordAuditLog } from '../services/auditService.js';
 import { sendEmailIfConsented } from '../services/emailService.js';
 import { WorkspaceMembership } from '../models/WorkspaceMembership.js';
+import { runSeed } from '../utils/seed.js';
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -164,6 +165,83 @@ export async function login(req, res, next) {
       entityType: 'User',
       entityId: user._id,
       summary: 'User signed in',
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        user: user.toSafeJSON(),
+        accessToken,
+        refreshToken,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const DEMO_ACCOUNTS = {
+  business_owner: 'owner@mseready.in',
+  accountant: 'ca@mseready.in',
+  admin: 'admin@mseready.in',
+};
+
+export async function demoLogin(req, res, next) {
+  try {
+    if (!env.allowDemoLogin) {
+      return res.status(403).json({
+        success: false,
+        error: 'One-click demo sign-in is disabled in this environment.',
+      });
+    }
+
+    const role = req.body?.role || 'business_owner';
+    const targetEmail = DEMO_ACCOUNTS[role];
+    if (!targetEmail) {
+      return res.status(400).json({
+        success: false,
+        error: 'Role must be business_owner, accountant, or admin.',
+      });
+    }
+
+    let user = await User.findOne({ email: targetEmail }).select('+refreshTokens');
+    if (!user) {
+      await runSeed({ silent: true });
+      user = await User.findOne({ email: targetEmail }).select('+refreshTokens');
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: 'Demo profile could not be initialized.',
+      });
+    }
+
+    if (user.status === 'suspended') {
+      user.status = 'active';
+    }
+
+    const { accessToken, refreshToken } = generateTokens(user);
+    const activeTokens = (user.refreshTokens || []).filter(
+      (t) => new Date(t.expiresAt) > new Date()
+    );
+    activeTokens.push({
+      tokenHash: hashToken(refreshToken),
+      expiresAt: getRefreshExpiryDate(),
+      userAgent: req.get('user-agent') || '',
+      ipAddress: req.ip || '',
+    });
+    user.refreshTokens = activeTokens.slice(-5);
+    user.lastLoginAt = new Date();
+    await user.save();
+
+    await recordAuditLog({
+      req,
+      actor: user,
+      action: 'USER_DEMO_LOGIN',
+      entityType: 'User',
+      entityId: user._id,
+      summary: `One-click demo sign-in as ${user.role}`,
     });
 
     return res.json({

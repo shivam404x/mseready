@@ -44,6 +44,14 @@ export function AuthProvider({ children }) {
     return u;
   };
 
+  const demoLogin = async (role) => {
+    const res = await api.post('/auth/demo-login', { role });
+    const { user: u, accessToken, refreshToken } = res.data.data;
+    setStoredTokens({ accessToken, refreshToken });
+    setUser(u);
+    return u;
+  };
+
   const register = async (payload) => {
     const res = await api.post('/auth/register', payload);
     const { user: u, accessToken, refreshToken, devVerificationToken } = res.data.data;
@@ -80,6 +88,7 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(user),
         login,
+        demoLogin,
         register,
         logout,
         refreshUser,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
   Clock,
@@ -15,6 +15,7 @@ import {
   IndianRupee,
   Lock,
   FileCheck2,
+  Briefcase,
 } from 'lucide-react';
 import { api, getApiErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -41,13 +42,28 @@ const FAQS = [
 ];
 
 export function LandingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, demoLogin } = useAuth();
   const toast = useToast();
+  const navigate = useNavigate();
   const [previewTab, setPreviewTab] = useState('dashboard');
   const [openFaq, setOpenFaq] = useState(0);
   const [contact, setContact] = useState({ name: '', email: '', company: '', message: '' });
   const [submittingContact, setSubmittingContact] = useState(false);
   const [contactSent, setContactSent] = useState(false);
+  const [demoRoleBusy, setDemoRoleBusy] = useState('');
+
+  const handleInstantDemo = async (role) => {
+    setDemoRoleBusy(role);
+    try {
+      const signedInUser = await demoLogin(role);
+      toast.success(`Signed in as ${signedInUser.name}`);
+      navigate(signedInUser.role === 'admin' ? '/admin' : '/dashboard');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Demo sign-in unavailable.'));
+    } finally {
+      setDemoRoleBusy('');
+    }
+  };
 
   const handleContactSubmit = async (e) => {
     e.preventDefault();
@@ -142,6 +158,32 @@ export function LandingPage() {
                 See Inside Workspace
               </a>
             </div>
+            {!isAuthenticated && (
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500 mr-1">
+                  Instant Demo:
+                </span>
+                {[
+                  { role: 'business_owner', label: 'Business Owner', icon: Building2 },
+                  { role: 'accountant', label: 'Accountant / CA', icon: Briefcase },
+                  { role: 'admin', label: 'Admin', icon: ShieldCheck },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.role}
+                      type="button"
+                      disabled={Boolean(demoRoleBusy)}
+                      onClick={() => handleInstantDemo(item.role)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-tealbrand-50 hover:border-tealbrand-300 text-xs font-semibold text-navy-900 transition-colors disabled:opacity-60"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-tealbrand-600" />
+                      {demoRoleBusy === item.role ? 'Signing in...' : item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <p className="text-xs text-slate-500 pt-1">
               Organizes business records only — not legal advice, no recovery guarantee, and no MSME Samadhaan integration.
             </p>

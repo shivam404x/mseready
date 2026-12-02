@@ -23,6 +23,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd,
   isTest,
+  allowDemoLogin: process.env.ENABLE_DEMO_LOGIN !== 'false',
   port: Number(process.env.PORT || 5001),
   appBaseUrl: process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 5001}`,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
