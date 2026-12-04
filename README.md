@@ -99,7 +99,7 @@ npm --prefix mseready/backend run dev
 npm --prefix mseready/frontend run dev
 ```
 
-### 6. Run Automated Backend Tests
+### 6. Run Automated Backend Tests :-
 ```bash
 npm --prefix mseready/backend test
 ```
